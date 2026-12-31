@@ -8,17 +8,22 @@ export function createSummarizeService({
 } = {}) {
   return {
     async summarize(ticket) {
-      const response = await client.responses.create({
+      const response = await client.chat.completions.create({
         model,
-        input: `Summarize this support ticket in 2 lines : \n\n${ticket}`,
-        store: false,
+        messages: [
+          {
+            role: "user",
+            content: `Summarize this support ticket in 2 lines : \n\n${ticket}`,
+          },
+        ],
       });
 
-      if (!response.output_text) {
-        throw new Error("OpenAI returned an empty summary");
+      const summary = response.choices?.[0]?.message?.content?.trim();
+      if (!summary) {
+        throw new Error("Model returned an empty summary");
       }
 
-      return response.output_text;
+      return summary;
     },
   };
 }
