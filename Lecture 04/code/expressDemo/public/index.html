@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tomato Support Chat</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --border: #e5e7eb;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --accent: #e23744;
+      --accent-hover: #c82333;
+      --user-bubble: #e23744;
+      --user-text: #ffffff;
+      --bot-bubble: #f3f4f6;
+      --bot-text: #1f2937;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .chat-shell {
+      width: 100%;
+      max-width: 720px;
+      height: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      font-size: 18px;
+      display: grid;
+      place-items: center;
+    }
+
+    .brand h1 {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .brand p {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .clear-btn {
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .clear-btn:hover {
+      background: #fef2f2;
+      color: var(--accent);
+      border-color: #fecaca;
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .msg {
+      display: flex;
+      flex-direction: column;
+      max-width: 80%;
+      gap: 4px;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+
+    .msg.assistant {
+      align-self: flex-start;
+      align-items: flex-start;
+    }
+
+    .role-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+
+    .bubble {
+      padding: 11px 15px;
+      border-radius: 14px;
+      font-size: 14.5px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .msg.user .bubble {
+      background: var(--user-bubble);
+      color: var(--user-text);
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg.assistant .bubble {
+      background: var(--bot-bubble);
+      color: var(--bot-text);
+      border-bottom-left-radius: 4px;
+    }
+
+    .msg.error .bubble {
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+    }
+
+    .typing {
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    .suggestions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 0 20px 12px;
+    }
+
+    .chip {
+      font-size: 12.5px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .chip:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    form {
+      padding: 14px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      background: var(--surface);
+    }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    textarea {
+      flex: 1;
+      width: 100%;
+      field-sizing: content;
+      height: auto;
+      min-block-size: 2.5lh;
+      max-block-size: 7lh;
+      resize: none;
+      padding: 10px 14px;
+      font: inherit;
+      font-size: 14.5px;
+      line-height: 1.4;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      outline: none;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    textarea:focus {
+      border-color: var(--accent);
+      background: var(--surface);
+    }
+
+    .send-btn {
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #fff;
+      background: var(--accent);
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      height: 42px;
+      transition: background 0.15s;
+    }
+
+    .send-btn:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .send-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <main class="chat-shell">
+    <header>
+      <div class="brand">
+        <div class="avatar" aria-hidden="true">T</div>
+        <div>
+          <h1>Tomato Support</h1>
+          <p>Order tracking, refunds &amp; food delivery help</p>
+        </div>
+      </div>
+      <button type="button" class="clear-btn" id="clear-btn">Clear Chat</button>
+    </header>
+
+    <section class="messages" id="messages" role="log" aria-live="polite" aria-label="Chat messages"></section>
+
+    <div class="suggestions" id="suggestions">
+      <button type="button" class="chip">My order #4821 is 40 mins late</button>
+      <button type="button" class="chip">I received the wrong item, need a refund</button>
+      <button type="button" class="chip">What is your cancellation policy?</button>
+    </div>
+
+    <form id="chat-form">
+      <label for="chat-input" class="visually-hidden">Type your message</label>
+      <textarea
+        id="chat-input"
+        rows="1"
+        placeholder="Ask about your Tomato order... (Enter to send, Shift+Enter for new line)"
+        required
+      ></textarea>
+      <button type="submit" class="send-btn" id="send-btn">Send</button>
+    </form>
+  </main>
+
+  <script>
+    const messagesEl = document.getElementById("messages");
+    const form = document.getElementById("chat-form");
+    const input = document.getElementById("chat-input");
+    const sendBtn = document.getElementById("send-btn");
+    const clearBtn = document.getElementById("clear-btn");
+    const suggestionsEl = document.getElementById("suggestions");
+
+    const WELCOME_MSG =
+      "Hi! Welcome to Tomato Customer Support. How can I help you with your food order, tracking, or refund today?";
+
+    function addMessage(role, text, extraClass = "") {
+      const wrapper = document.createElement("div");
+      wrapper.className = `msg ${role} ${extraClass}`.trim();
+
+      const label = document.createElement("span");
+      label.className = "role-label";
+      label.textContent = role === "user" ? "You" : "Tomato Assistant";
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.textContent = text;
+
+      wrapper.append(label, bubble);
+      messagesEl.appendChild(wrapper);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      return wrapper;
+    }
+
+    function resetUI() {
+      messagesEl.innerHTML = "";
+      addMessage("assistant", WELCOME_MSG);
+      suggestionsEl.style.display = "flex";
+    }
+
+    async function sendMessage(text) {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+
+      suggestionsEl.style.display = "none";
+      addMessage("user", trimmed);
+      input.value = "";
+      sendBtn.disabled = true;
+
+      const typingEl = addMessage("assistant", "Typing...", "typing");
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          body: trimmed,
+        });
+        const reply = await res.text();
+        typingEl.remove();
+
+        if (!res.ok) {
+          addMessage("assistant", reply || "Something went wrong.", "error");
+        } else {
+          addMessage("assistant", reply);
+        }
+      } catch (err) {
+        typingEl.remove();
+        addMessage("assistant", "Could not reach the server. Is it running?", "error");
+      } finally {
+        sendBtn.disabled = false;
+        input.focus();
+      }
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (!sendBtn.disabled) {
+        sendMessage(input.value);
+      }
+    });
+
+    // IME-safe Enter-to-submit (Shift+Enter adds a newline)
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        if (event.isComposing || event.keyCode === 229) {
+          return;
+        }
+        form.requestSubmit();
+      }
+    });
+
+    suggestionsEl.addEventListener("click", (event) => {
+      if (event.target.classList.contains("chip")) {
+        sendMessage(event.target.textContent);
+      }
+    });
+
+    clearBtn.addEventListener("click", async () => {
+      try {
+        await fetch("/api", { method: "DELETE" });
+      } catch (_) {}
+      resetUI();
+      input.focus();
+    });
+
+    resetUI();
+  </script>
+</body>
+</html>

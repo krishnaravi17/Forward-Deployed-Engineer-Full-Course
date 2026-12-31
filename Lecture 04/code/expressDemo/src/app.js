@@ -1,6 +1,12 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 import cors from "cors";
 import express from "express";
 import OpenAI from "openai";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const publicDir = path.join(__dirname, "..", "public");
 
 const SYSTEM_PROMPT = `You are a customer-support executive for our
 Food ordering app named Tomato.
@@ -31,6 +37,7 @@ function useHistory(operation) {
 }
 
 app.use(cors());
+app.use(express.static(publicDir));
 app.use(express.text({ type: "*/*" }));
 
 app.post("/api/chat", async (req, res, next) => {
@@ -41,17 +48,21 @@ app.post("/api/chat", async (req, res, next) => {
 
   try {
     const answer = await useHistory(async () => {
-      history.push({ role: "user", content: req.body });
+      const nextHistory = [...history, { role: "user", content: req.body }];
 
-      const apiResponse = await client.responses.create({
+      const apiResponse = await client.chat.completions.create({
         model,
-        instructions: SYSTEM_PROMPT,
-        input: history,
-        store: false,
+        messages: [{ role: "system", content: SYSTEM_PROMPT }, ...nextHistory],
       });
 
-      history.push({ role: "assistant", content: apiResponse.output_text });
-      return apiResponse.output_text;
+      const reply = apiResponse.choices?.[0]?.message?.content?.trim();
+      if (!reply) {
+        throw new Error("Model returned an empty response");
+      }
+
+      history.push({ role: "user", content: req.body });
+      history.push({ role: "assistant", content: reply });
+      return reply;
     });
 
     res.type("text/plain").send(answer);
