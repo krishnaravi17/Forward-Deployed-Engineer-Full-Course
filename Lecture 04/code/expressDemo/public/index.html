@@ -85,6 +85,30 @@
       color: var(--muted);
     }
 
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .token-pill {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .token-meta {
+      font-size: 11px;
+      color: var(--muted);
+      padding: 0 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
     .clear-btn {
       padding: 8px 12px;
       font-size: 13px;
@@ -265,7 +289,10 @@
           <p>Order tracking, refunds &amp; food delivery help</p>
         </div>
       </div>
-      <button type="button" class="clear-btn" id="clear-btn">Clear Chat</button>
+      <div class="header-actions">
+        <span class="token-pill" id="session-tokens" title="Total tokens used in this chat session">0 tokens</span>
+        <button type="button" class="clear-btn" id="clear-btn">Clear Chat</button>
+      </div>
     </header>
 
     <section class="messages" id="messages" role="log" aria-live="polite" aria-label="Chat messages"></section>
@@ -295,11 +322,19 @@
     const sendBtn = document.getElementById("send-btn");
     const clearBtn = document.getElementById("clear-btn");
     const suggestionsEl = document.getElementById("suggestions");
+    const sessionTokensEl = document.getElementById("session-tokens");
+
+    let sessionTotalTokens = 0;
 
     const WELCOME_MSG =
       "Hi! Welcome to Tomato Customer Support. How can I help you with your food order, tracking, or refund today?";
 
-    function addMessage(role, text, extraClass = "") {
+    function updateSessionTokens(added) {
+      sessionTotalTokens += added;
+      sessionTokensEl.textContent = `${sessionTotalTokens.toLocaleString()} tokens`;
+    }
+
+    function addMessage(role, text, extraClass = "", usage = null) {
       const wrapper = document.createElement("div");
       wrapper.className = `msg ${role} ${extraClass}`.trim();
 
@@ -312,6 +347,14 @@
       bubble.textContent = text;
 
       wrapper.append(label, bubble);
+
+      if (usage && usage.total > 0) {
+        const meta = document.createElement("span");
+        meta.className = "token-meta";
+        meta.textContent = `${usage.prompt} in · ${usage.completion} out · ${usage.total} tokens`;
+        wrapper.appendChild(meta);
+      }
+
       messagesEl.appendChild(wrapper);
       messagesEl.scrollTop = messagesEl.scrollHeight;
       return wrapper;
@@ -319,6 +362,8 @@
 
     function resetUI() {
       messagesEl.innerHTML = "";
+      sessionTotalTokens = 0;
+      sessionTokensEl.textContent = "0 tokens";
       addMessage("assistant", WELCOME_MSG);
       suggestionsEl.style.display = "flex";
     }
@@ -346,7 +391,12 @@
         if (!res.ok) {
           addMessage("assistant", reply || "Something went wrong.", "error");
         } else {
-          addMessage("assistant", reply);
+          const prompt = Number(res.headers.get("X-Prompt-Tokens") || 0);
+          const completion = Number(res.headers.get("X-Completion-Tokens") || 0);
+          const total = Number(res.headers.get("X-Total-Tokens") || 0);
+          const usage = total > 0 ? { prompt, completion, total } : null;
+          if (usage) updateSessionTokens(usage.total);
+          addMessage("assistant", reply, "", usage);
         }
       } catch (err) {
         typingEl.remove();

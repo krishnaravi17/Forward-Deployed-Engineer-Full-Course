@@ -32,7 +32,7 @@ const history = [];
 let historyQueue = Promise.resolve();
 function useHistory(operation) {
   const result = historyQueue.then(operation);
-  historyQueue = result.catch(() => {});
+  historyQueue = result.catch(() => { });
   return result;
 }
 
@@ -47,7 +47,7 @@ app.post("/api/chat", async (req, res, next) => {
   }
 
   try {
-    const answer = await useHistory(async () => {
+    const { reply, usage } = await useHistory(async () => {
       const nextHistory = [...history, { role: "user", content: req.body }];
 
       const apiResponse = await client.chat.completions.create({
@@ -62,10 +62,26 @@ app.post("/api/chat", async (req, res, next) => {
 
       history.push({ role: "user", content: req.body });
       history.push({ role: "assistant", content: reply });
-      return reply;
+      return { reply, usage: apiResponse.usage ?? null };
     });
 
-    res.type("text/plain").send(answer);
+    if (usage) {
+      const promptTokens = usage.prompt_tokens ?? 0;
+      const completionTokens = usage.completion_tokens ?? 0;
+      const totalTokens = usage.total_tokens ?? promptTokens + completionTokens;
+      console.log(
+        `[tokens] prompt=${promptTokens} completion=${completionTokens} total=${totalTokens}`,
+      );
+      res.set({
+        "Access-Control-Expose-Headers":
+          "X-Prompt-Tokens, X-Completion-Tokens, X-Total-Tokens",
+        "X-Prompt-Tokens": String(promptTokens),
+        "X-Completion-Tokens": String(completionTokens),
+        "X-Total-Tokens": String(totalTokens),
+      });
+    }
+
+    res.type("text/plain").send(reply);
   } catch (error) {
     next(error);
   }
